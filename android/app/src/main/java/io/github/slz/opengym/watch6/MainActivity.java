@@ -2,6 +2,9 @@ package io.github.slz.opengym.watch6;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -21,7 +24,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Apple-inspired dark UI companion bridge for Redmi Watch 6 & self-hosted openGym servers.
+ * Apple-inspired dark UI companion bridge v0.2.0 for Redmi Watch 6 & self-hosted openGym servers.
+ * Includes native 7-day sleep & RHR trend chart and Bluetooth link diagnostics dialog.
  * Crafted by SLZ (3179382863@qq.com).
  */
 public final class MainActivity extends Activity {
@@ -39,6 +43,7 @@ public final class MainActivity extends Activity {
     private TextView watchStatusTv;
     private TextView cloudStatusTv;
     private TextView summaryTv;
+    private TrendChartView trendChart;
     private EditText serverEt;
     private EditText codeEt;
     private Switch keepAliveSw;
@@ -94,10 +99,9 @@ public final class MainActivity extends Activity {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = makeText("openGym 腕上桥", 24, TEXT_PRIMARY, true);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        head.addView(title, tp);
+        head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView badge = makeText("SLZ", 12, Color.parseColor("#64B5FF"), true);
+        TextView badge = makeText("SLZ · v0.2.0", 12, Color.parseColor("#64B5FF"), true);
         badge.setPadding(dp(10), dp(4), dp(10), dp(4));
         badge.setBackground(roundRect(Color.parseColor("#112236"), Color.parseColor("#255A99"), 10));
         head.addView(badge);
@@ -120,6 +124,22 @@ public final class MainActivity extends Activity {
         summaryTv.setPadding(0, dp(6), 0, 0);
         statusCard.addView(summaryTv);
         root.addView(statusCard, cardParams());
+
+        // 7-Day Sleep & RHR Trend Card
+        LinearLayout chartCard = makeCard();
+        LinearLayout chartHead = new LinearLayout(this);
+        chartHead.setOrientation(LinearLayout.HORIZONTAL);
+        chartHead.setGravity(Gravity.CENTER_VERTICAL);
+        chartHead.addView(makeText("近 7 天睡眠 & RHR 趋势", 15, TEXT_PRIMARY, true),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        chartHead.addView(makeText("柱:睡眠h  线:RHR", 11, TEXT_SECONDARY, false));
+        chartCard.addView(chartHead);
+        trendChart = new TrendChartView(this);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(148));
+        cp.topMargin = dp(8);
+        chartCard.addView(trendChart, cp);
+        root.addView(chartCard, cardParams());
 
         // Self-hosted server pairing card
         LinearLayout pairCard = makeCard();
@@ -149,7 +169,7 @@ public final class MainActivity extends Activity {
 
         // Watch actions card
         LinearLayout actCard = makeCard();
-        actCard.addView(makeText("手表互联与验收", 15, TEXT_PRIMARY, true));
+        actCard.addView(makeText("手表互联与诊断", 15, TEXT_PRIMARY, true));
 
         Button connectBtn = makeButton("连接并授权手表", ACCENT_GREEN, Color.BLACK);
         connectBtn.setOnClickListener(v -> bridge.connectWatch(true));
@@ -163,12 +183,17 @@ public final class MainActivity extends Activity {
         openBtn.setOnClickListener(v -> bridge.openWatchApp());
         actCard.addView(openBtn, btnParams());
 
-        Button demoBtn = makeButton("推送本地演示数据（5秒验收）", Color.parseColor("#2B2314"), ACCENT_AMBER);
+        Button demoBtn = makeButton("推送 V0.2.0 演示数据（含趋势图）", Color.parseColor("#2B2314"), ACCENT_AMBER);
         demoBtn.setOnClickListener(v -> {
             bridge.pushDemoSnapshot();
+            refreshUi();
             toast(bridge.watchStatus);
         });
         actCard.addView(demoBtn, btnParams());
+
+        Button diagBtn = makeButton("查看蓝牙链路诊断日志", Color.parseColor("#182538"), Color.parseColor("#7FC2FF"));
+        diagBtn.setOnClickListener(v -> showDiagnosticsDialog());
+        actCard.addView(diagBtn, btnParams());
 
         LinearLayout swRow = new LinearLayout(this);
         swRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -184,12 +209,28 @@ public final class MainActivity extends Activity {
         root.addView(actCard, cardParams());
 
         // Footer
-        TextView footer = makeText("openGym-Watch6 v0.1.0 · Crafted by SLZ\n联系邮箱：3179382863@qq.com", 12, TEXT_SECONDARY, false);
+        TextView footer = makeText("openGym-Watch6 v0.2.0 · Crafted by SLZ\n联系邮箱：3179382863@qq.com", 12, TEXT_SECONDARY, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(16), 0, dp(8));
         root.addView(footer);
 
         return scroll;
+    }
+
+    private void showDiagnosticsDialog() {
+        String text = bridge.getLogsText();
+        new AlertDialog.Builder(this)
+                .setTitle("蓝牙链路诊断日志")
+                .setMessage(text)
+                .setPositiveButton("复制日志", (d, w) -> {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("openGym-diag", text));
+                        toast("已复制诊断日志");
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
     }
 
     private void refreshUi() {
@@ -198,6 +239,9 @@ public final class MainActivity extends Activity {
         cloudStatusTv.setText("云端：" + bridge.cloudStatus);
         cloudStatusTv.setTextColor(bridge.isPaired() ? ACCENT_BLUE : TEXT_SECONDARY);
         summaryTv.setText(bridge.latestSummary);
+        if (trendChart != null && bridge.latestBio != null) {
+            trendChart.setHistory(bridge.latestBio.optJSONArray("history7d"));
+        }
     }
 
     private LinearLayout makeCard() {

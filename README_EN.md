@@ -8,14 +8,14 @@
 
 *Every metric labeled with A / B+ / B / B·EMA confidence · On-wrist 50Hz accelerometer · Zero ads & zero telemetry · MIT Open Source*
 
-[![Release](https://img.shields.io/badge/Release-v0.1.0--rw6-30D158?style=flat-square&logo=github)](https://github.com/sl131415/openGym-Watch6/releases/tag/v0.1.0-rw6)
+[![Release](https://img.shields.io/badge/Release-v0.2.0--rw6-30D158?style=flat-square&logo=github)](https://github.com/sl131415/openGym-Watch6/releases/tag/v0.2.0-rw6)
 [![Author](https://img.shields.io/badge/Author-SLZ-1C1C1E?style=flat-square&logo=github&logoColor=white)](#author--contact)
 [![Contact](https://img.shields.io/badge/Contact-3179382863%40qq.com-0A84FF?style=flat-square&logo=maildotru&logoColor=white)](mailto:3179382863@qq.com)
 [![Watch](https://img.shields.io/badge/Redmi%20Watch%206-432%C3%97514%20%C2%B7%20Vela%204.0-30D158?style=flat-square)](#four-core-modules)
 [![Android](https://img.shields.io/badge/Android-8.0%E2%80%9316-3DDC84?style=flat-square&logo=android&logoColor=white)](#quick-install)
 [![License](https://img.shields.io/badge/License-MIT-white?style=flat-square)](LICENSE)
 
-[**简体中文**](README.md) · [**English**](README_EN.md) · [**Algorithm Whitepaper**](docs/ALGORITHMS.md) · [**Download**](https://github.com/sl131415/openGym-Watch6/releases/latest)
+[**简体中文**](README.md) · [**English**](README_EN.md) · [**Changelog**](docs/CHANGELOG.md) · [**Algorithm Whitepaper**](docs/ALGORITHMS.md) · [**Download**](https://github.com/sl131415/openGym-Watch6/releases/latest)
 
 <br />
 
@@ -47,10 +47,11 @@
 <img src="docs/images/screens-showcase.png" width="100%" alt="openGym-Watch6 Screens Showcase" />
 </div>
 
-1. **Strength & 50Hz IMU (`#30D158`)**: Unilateral `L/R` tracking, offline outbox queue, rest countdown haptics, and optional 50Hz accelerometer rep counter with tempo and velocity-loss cues (`20%+` drop ≈ 2–3 RIR).
-2. **Scientific Readiness (`#0A84FF`)**: Displays readiness score, energy battery, cardiorespiratory fitness age, and physiological arousal — each tagged with its exact **`A` / `B+` / `B` / `B·EMA`** badge and confidence percentage.
-3. **Daily Rhythm Protocols (`#A291FF`)**: 26/22m N2 nap timer, 4h topical care guard, **E27 calcium-iron `<2h` conflict blocker**, 14:00 caffeine cutoff, and 6-step bedtime wind-down.
-4. **3s EMA Check-in & Drills (`#40C8E0`)**: 3-second wrist energy/mood check-in, quick weight/waist loggers, **60s Physiological Sigh**, and **5m blind haptic Pelvic Floor drill**.
+1. **Strength & 50Hz IMU Pro (`#30D158`)**: Unilateral `L/R` tracking, offline outbox queue, **in-workout exercise switcher**, rest haptics, and 50Hz accelerometer with **velocity-loss bar**, **20%/35% two-tier haptic alerts**, and one-tap **Apply Reps**.
+2. **Scientific Readiness & Transparent Drill-Down (`#0A84FF`)**: Displays readiness, energy battery, cardiorespiratory fitness age, and arousal — tap any card for a full-screen **factor breakdown & confidence ledger**.
+3. **Daily Rhythm Protocols Pro (`#A291FF`)**: 26/22m N2 nap timer, **10m morning sunlight anchor**, 4h topical care guard, **E27 calcium-iron `<2h` conflict blocker**, 14:00 caffeine cutoff, and 6-step bedtime wind-down — all 7 synced to cloud.
+4. **3s EMA Check-in & Drills (`#40C8E0`)**: 3-second wrist energy/mood check-in (lifts confidence `42% → 82%`), quick weight/waist loggers, **60s Physiological Sigh**, and **5m blind haptic Pelvic Floor drill**.
+5. **Android Companion Bridge `v0.2.0`**: Native **7-day Sleep & RHR dual-track trend chart**, copyable **Bluetooth diagnostic logs**, boot/upgrade auto-restore, and `trimBiometricsForWatch()` packet budgeting (`≤ 3500 B`).
 
 ---
 
@@ -69,7 +70,7 @@ flowchart LR
 
 ## Quick Install
 
-1. Download **`Watch6-openGym-0.1.0-rw6.rpk`** (`~240 KB`), **`Phone-openGymBridge-0.1.0.apk`**, and **`SHA256SUMS.txt`** from [**Releases · v0.1.0-rw6**](https://github.com/sl131415/openGym-Watch6/releases/tag/v0.1.0-rw6).
+1. Download **`Watch6-openGym-0.2.0-rw6.rpk`** (`~270 KB`), **`Phone-openGymBridge-0.2.0.apk`**, and **`SHA256SUMS.txt`** from [**Releases · v0.2.0-rw6**](https://github.com/sl131415/openGym-Watch6/releases/tag/v0.2.0-rw6). Same signing key as `v0.1.0-rw6` — install directly over your previous build.
 2. Sideload the `.rpk` onto your Redmi Watch 6 via [**AstroBox-NG**](https://github.com/AstralSightStudios/AstroBox-ng), then reconnect your watch to Mi Fitness.
 3. Install the Android bridge APK (Android 8.0–16), tap **Connect & Authorize Watch**, and either push local demo data for a 5-second preview or pair with your self-hosted server URL + 12-char pairing code.
 

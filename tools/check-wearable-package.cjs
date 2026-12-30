@@ -55,9 +55,11 @@ for (const reqImg of [
   'common/brand_badge.png',
   'common/icons/imu_on.png',
   'common/icons/imu_off.png',
+  'common/icons/sun_10m.png',
   'common/cards/card_train.png',
   'common/cards/card_rest.png',
   'common/cards/card_ready_green.png',
+  'common/cards/card_detail.png',
 ]) {
   assert.ok(archive.getEntry(reqImg), `Missing required asset: ${reqImg}`)
 }

@@ -119,4 +119,42 @@ public class OpenGymClientTest {
             assertTrue(e instanceof IllegalArgumentException);
         }
     }
+
+    @Test
+    public void trimBiometricsStripsChartSeriesAndKeepsFactors() throws Exception {
+        JSONObject bio = new JSONObject()
+                .put("dataDate", "2026-12-30")
+                .put("history7d", new JSONArray().put(new JSONObject().put("d", "12-30").put("s", 6.0).put("r", 48)))
+                .put("flags", new JSONArray().put(new JSONObject().put("id", "R-DELOAD-CAP")))
+                .put("readiness", new JSONObject()
+                        .put("score", 44)
+                        .put("factors", new JSONArray().put(new JSONObject().put("k", "RHR").put("v", "48").put("pct", 76).put("tone", "green")))
+                        .put("confNotes", new JSONArray().put("RHR 28d 样本 28 天 (+32%)")));
+        JSONObject trimmed = OpenGymClient.trimBiometricsForWatch(bio, 3000);
+        assertFalse(trimmed.has("history7d"));
+        assertFalse(trimmed.has("flags"));
+        assertTrue(trimmed.getJSONObject("readiness").has("factors"));
+        // Original bio must remain untouched for mobile TrendChartView
+        assertTrue(bio.has("history7d"));
+    }
+
+    @Test
+    public void trimBiometricsTrimsProseWhenExceedingTinyBudget() throws Exception {
+        JSONArray notes = new JSONArray();
+        for (int i = 0; i < 20; i++) notes.put("非常长的置信度解释说明文字用于触发蓝牙单包体积裁剪机制_" + i);
+        JSONObject bio = new JSONObject()
+                .put("readiness", new JSONObject()
+                        .put("score", 50)
+                        .put("basis", notes)
+                        .put("confNotes", notes));
+        JSONObject trimmed = OpenGymClient.trimBiometricsForWatch(bio, 300);
+        assertFalse(trimmed.getJSONObject("readiness").has("confNotes"));
+        assertFalse(trimmed.getJSONObject("readiness").has("basis"));
+        assertEquals(50, trimmed.getJSONObject("readiness").getInt("score"));
+    }
+
+    @Test
+    public void trimBiometricsHandlesNullSafely() {
+        assertNull(OpenGymClient.trimBiometricsForWatch(null, 3000));
+    }
 }

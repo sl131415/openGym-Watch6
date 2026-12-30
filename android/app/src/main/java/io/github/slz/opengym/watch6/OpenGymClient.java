@@ -125,6 +125,36 @@ public final class OpenGymClient {
         return obj.toString().getBytes(StandardCharsets.UTF_8).length;
     }
 
+    /**
+     * Produce a watch-safe clone of biometrics by removing mobile-only chart series
+     * (`history7d`) and progressively trimming long prose fields if needed to stay within maxBytes.
+     */
+    public static JSONObject trimBiometricsForWatch(JSONObject bio, int maxBytes) {
+        if (bio == null) return null;
+        try {
+            JSONObject copy = new JSONObject(bio.toString());
+            copy.remove("history7d");
+            copy.remove("flags");
+            copy.remove("latestForm");
+            if (utf8Length(copy) <= maxBytes) return copy;
+
+            String[] sections = {"readiness", "battery", "fitnessAge", "moodArousal"};
+            for (String key : sections) {
+                JSONObject sec = copy.optJSONObject(key);
+                if (sec != null) sec.remove("confNotes");
+                if (utf8Length(copy) <= maxBytes) return copy;
+            }
+            for (String key : sections) {
+                JSONObject sec = copy.optJSONObject(key);
+                if (sec != null) sec.remove("basis");
+                if (utf8Length(copy) <= maxBytes) return copy;
+            }
+            return copy;
+        } catch (Exception e) {
+            return bio;
+        }
+    }
+
     /** Redeem a 12-character watch pairing code for a persistent watch token. */
     public static JSONObject redeem(String server, String code) throws Exception {
         String base = cleanServer(server);

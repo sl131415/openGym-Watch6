@@ -3,30 +3,59 @@
   const tpl = document.createElement('template');
   tpl.innerHTML = bundle.template;
 
-  // Real-shape sample data mirroring actual openGym 1.6.2 cloud output
+  // Real-shape sample data synced from V2 biometrics engine (2026-12-30)
   const SAMPLE_BIO = {
-    dataDate: '2026-12-19',
+    dataDate: '2026-12-30',
     weightKg: 70.1,
     waistCm: null,
     readiness: {
-      score: 40, zone: 'red', advice: '建议减载 · 组数砍半保强度',
-      grade: 'A', confidence: '高置信', confidencePct: 67,
-      basis: ['RHR -4.6bpm 恢复良好', '近7天睡5.24h 严重欠债', '红灯：连续未减载超上限'],
+      score: 44, zone: 'red', advice: '建议减载 · 组数砍半保强度',
+      grade: 'A', confidence: '高置信', confidencePct: 88,
+      basis: ['RHR 48 vs 46.9 稳定', '近7天睡5.64h 欠债 · 需减载'],
+      factors: [
+        { k: 'RHR 基线', v: '48 vs 46.9', pct: 76, tone: 'green' },
+        { k: '7天睡眠', v: '5.64h', pct: 75, tone: 'amber' },
+        { k: '负荷比 ACWR', v: '0.39', pct: 58, tone: 'amber' },
+        { k: '减载周期', v: '需减载', pct: 25, tone: 'red' },
+      ],
+      confNotes: [
+        'RHR 28d 样本 28 天 (+32%)',
+        '7d 睡眠样本 7 天 (+30%)',
+        '缺 HRV 原始序列 (+0%)',
+        '数据新鲜（2026-12-30，+6%）',
+      ],
     },
     battery: {
-      level: 31, charge: 63, drain: 32, label: '低电预警',
+      level: 48, charge: 81, drain: 33, label: '适中偏耗',
       grade: 'B+', confidence: '中高', confidencePct: 76,
-      basis: ['睡眠充 +63', '压力 -13 · 活动 -5 · 训练 -14'],
+      basis: ['睡眠充 +81', '压力 -10 · 活动 -9 · 训练 -14'],
+      factors: [
+        { k: '睡眠充电', v: '+81', pct: 81, tone: 'green' },
+        { k: '压力消耗', v: '-10', pct: 76, tone: 'green' },
+        { k: '活动与训练', v: '-23', pct: 43, tone: 'amber' },
+      ],
+      confNotes: ['透明线性充放电模型，参数公开可核对'],
     },
     fitnessAge: {
-      age: 16, chronoAge: 20, delta: -8, vo2max: 61.4, waistMissing: true,
+      age: 16, chronoAge: 20, delta: -4, vo2max: 61.6, waistMissing: true,
       grade: 'B', confidence: '中低·缺腰围', confidencePct: 48,
-      basis: ['HUNT 方程 · 估 VO₂max 61.4', '缺腰围(按77cm代) · RHR 48'],
+      basis: ['HUNT 方程 · 估 VO₂max 61.6', '缺腰围(按77cm代) · RHR 47'],
+      factors: [
+        { k: '估 VO₂max', v: '61.6', pct: 81, tone: 'green' },
+        { k: '静息心率', v: '47 bpm', pct: 89, tone: 'green' },
+        { k: '腰围输入', v: '缺(按77cm)', pct: 35, tone: 'amber' },
+      ],
+      confNotes: ['缺失腰围按 77cm 代算，补录即升至 68%', '非光学 PPG 动脉硬化血管年龄'],
     },
     moodArousal: {
-      arousalState: '偏高唤醒 / 疲劳应激', arousalLevel: 'high',
+      arousalState: '平稳基线', arousalLevel: 'low',
       emaMood: null, emaEnergy: 2,
       grade: 'B·EMA', confidence: '需3秒自评', confidencePct: 42,
+      factors: [
+        { k: '生理唤醒度', v: '平稳', pct: 32, tone: 'green' },
+        { k: '今日 EMA 自评', v: '未自评', pct: 20, tone: 'amber' },
+      ],
+      confNotes: ['传感器仅能捕捉唤醒度，无法分辨兴奋与焦虑'],
     },
     imuSpec: { grade: 'B+', confidence: '中高·50Hz', confidencePct: 74 },
   };
@@ -98,8 +127,13 @@
     render();
   }
 
-  boot('w-0', p => { p.startToday(); p.imuOn = true; p.imuText = '6次 · 1.1s / 2.3s · 掉24%'; p.curWeight = 20; p.curReps = 8; p.exName = '引体向上（负重）'; });
+  boot('w-0', p => {
+    p.startToday(); p.imuOn = true; p.imuReps = 6; p.imuLossPct = 24;
+    p.imuLossWidth = Math.round(24 * 3.32); p.imuBarColor = '#FF9F0A'; p.imuBarBorder = '#FF9F0A';
+    p.imuText = '6次 · 1.1s/2.3s · 掉24%'; p.curWeight = 20; p.curReps = 8; p.exName = '引体向上（负重）';
+  });
   boot('w-1', p => { p.switchTab(1); });
-  boot('w-2', p => { p.switchTab(2); p.tapSupplement('noon'); p.tapSupplement('pm'); });
-  boot('w-3', p => { p.switchTab(3); p.emaEnergy = 4; p.emaMood = '平静'; p.emaPleasure = true; });
+  boot('w-2', p => { p.switchTab(1); p.openBioDetail('readiness'); });
+  boot('w-3', p => { p.switchTab(2); p.tapSupplement('noon'); p.tapSupplement('pm'); });
+  boot('w-4', p => { p.switchTab(3); p.emaEnergy = 4; p.emaMood = '平静'; p.emaPleasure = true; });
 })();

@@ -35,12 +35,10 @@ test('session handles unilateral L/R sets, PR-free summary and offline outbox', 
   assert.equal(out.length, 0)
 })
 
-test('IMU tracker counts synthetic reps and detects velocity loss', () => {
+test('IMU tracker counts synthetic reps, velocity loss and alertTier thresholds', () => {
   const tracker = imuMod.createTracker()
   let ts = 0
-  // Prime gravity
   for (let i = 0; i < 15; i++) { tracker.push(0, 9.8, 0, ts); ts += 20 }
-  // 5 reps: first 2 strong (amp 5.0), last 3 slower/weaker (amp 2.6 -> >35% drop)
   const amps = [5.0, 5.0, 3.0, 2.5, 2.4]
   for (const amp of amps) {
     for (let i = 0; i < 12; i++) {
@@ -52,7 +50,21 @@ test('IMU tracker counts synthetic reps and detects velocity loss', () => {
   const snap = tracker.snapshot()
   assert.ok(snap.reps >= 4, 'expected >=4 reps, got ' + snap.reps)
   assert.ok(snap.velLossPct >= 20, 'expected velocity loss >=20%, got ' + snap.velLossPct)
+  assert.ok(snap.alertTier >= 1, 'expected alertTier >=1, got ' + snap.alertTier)
   assert.equal(snap.grade, 'B+')
+})
+
+test('IMU reset clears reps, velocity loss and alertTier cleanly', () => {
+  const tracker = imuMod.createTracker()
+  let ts = 0
+  for (let i = 0; i < 10; i++) { tracker.push(0, 9.8, 0, ts); ts += 20 }
+  for (let i = 0; i < 12; i++) { tracker.push(0, 9.8 + Math.sin((i / 11) * Math.PI) * 5.0, 0, ts); ts += 30 }
+  for (let i = 0; i < 20; i++) { tracker.push(0, 9.8, 0, ts); ts += 35 }
+  tracker.reset()
+  const snap = tracker.snapshot()
+  assert.equal(snap.reps, 0)
+  assert.equal(snap.velLossPct, 0)
+  assert.equal(snap.alertTier, 0)
 })
 
 test('rhythm engine blocks calcium+iron conflict within 2 hours (E27)', () => {
@@ -64,6 +76,16 @@ test('rhythm engine blocks calcium+iron conflict within 2 hours (E27)', () => {
   assert.match(r2.warning, /E27/)
   const r3 = rhythmMod.toggleSupplement(r1.rhythm, 'pm', t0 + 150 * 60 * 1000)
   assert.equal(r3.warning, '')
+})
+
+test('sunlight 10m protocol helper tracks pending and done states', () => {
+  assert.equal(rhythmMod.SUNLIGHT_SEC, 600)
+  const base = rhythmMod.emptyRhythm('2026-12-31')
+  assert.equal(rhythmMod.sunlightStatus(base).done, false)
+  assert.equal(rhythmMod.sunlightStatus(base).targetSec, 600)
+  base.sunlightDone = true
+  assert.equal(rhythmMod.sunlightStatus(base).done, true)
+  assert.match(rhythmMod.sunlightStatus(base).label, /已完成/)
 })
 
 test('caffeine cutoff, sigh timeline and kegel timeline work deterministically', () => {
@@ -85,4 +107,15 @@ test('protocol decodes string, ArrayBuffer and plain JS object safely', () => {
   const buf = new TextEncoder().encode(JSON.stringify(obj)).buffer
   assert.deepEqual(protocol.decodePacket(buf), obj)
   assert.equal(protocol.decodePacket({ v: 2, type: 'bad' }), null)
+})
+
+test('rhythm empty state initializes all 7 cloud-synced fields safely', () => {
+  const r = rhythmMod.emptyRhythm('2026-12-31')
+  assert.equal(r.napDoneMin, 0)
+  assert.equal(r.minoxidilEndAt, 0)
+  assert.equal(r.sunlightDone, false)
+  assert.equal(r.breathCount, 0)
+  assert.equal(r.kegelCount, 0)
+  assert.deepEqual(r.supps, {})
+  assert.deepEqual(r.bedSteps, {})
 })

@@ -118,7 +118,7 @@ def generate_app_icon():
     print("Generated app icon & mipmaps.")
 
 
-def make_glass_card(name, top_rgb, base_rgb, border_rgb, size=(396, 326), radius=34):
+def make_glass_card(name, top_rgb, base_rgb, border_rgb, size=(396, 358), radius=30):
     W, H = size
     y = np.linspace(0, 1, H)[:, None]
     x = np.linspace(0, 1, W)[None, :]
@@ -156,6 +156,7 @@ def generate_cards():
         ("ready_red",   (255, 69, 58),  (22, 11, 12), (168, 52, 48)),
         ("rhythm",      (142, 124, 255),(14, 13, 24), (92, 78, 168)),
         ("mind",        (64, 200, 224), (10, 16, 20), (42, 126, 146)),
+        ("detail",      (10, 132, 255), (10, 14, 22), (48, 118, 210)),
     ]
     for args in specs:
         make_glass_card(*args)
@@ -212,6 +213,18 @@ def ic_imu(d, S, c):
     d.line([(S * 0.16, S * 0.68), (S * 0.32, S * 0.30), (S * 0.48, S * 0.70), (S * 0.66, S * 0.26), (S * 0.84, S * 0.52)], fill=c, width=w, joint="curve")
 
 
+def ic_sun(d, S, c):
+    w = int(S * 0.08)
+    d.ellipse([S * 0.31, S * 0.31, S * 0.69, S * 0.69], fill=c)
+    for ang in range(0, 360, 45):
+        rad = math.radians(ang)
+        x0 = S * 0.5 + math.cos(rad) * S * 0.28
+        y0 = S * 0.5 + math.sin(rad) * S * 0.28
+        x1 = S * 0.5 + math.cos(rad) * S * 0.43
+        y1 = S * 0.5 + math.sin(rad) * S * 0.43
+        d.line([(x0, y0), (x1, y1)], fill=c, width=w)
+
+
 def generate_icons():
     off = (142, 142, 147, 255)
     tabs = [
@@ -225,7 +238,8 @@ def generate_icons():
         draw_icon_8x(name + "_on", fn, on_c, 64)
     draw_icon_8x("imu_on", ic_imu, (48, 209, 88, 255), 48)
     draw_icon_8x("imu_off", ic_imu, off, 48)
-    print("Generated 8x supersampled tab & IMU icons.")
+    draw_icon_8x("sun_10m", ic_sun, (255, 196, 61, 255), 64)
+    print("Generated 8x supersampled tab, IMU & sun icons.")
 
 
 def main():

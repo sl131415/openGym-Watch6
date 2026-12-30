@@ -13,19 +13,23 @@ import com.xiaomi.xms.wearable.service.OnServiceConnectionListener;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
+import java.util.Date;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * Serialized Bluetooth relay between Redmi Watch 6 (Vela 4.0) and a self-hosted openGym server.
- * Handles permission checks, backoff reconnect, serialized sends, and packet size budgeting.
+ * Handles permission checks, backoff reconnect, serialized sends, packet budgeting & diagnostics.
  */
 public final class WatchRelayBridge {
     private static final String PREFS = "opengym_bridge";
     private static final String KEY_SERVER = "server_url";
     private static final String KEY_TOKEN = "watch_token";
     private static final String KEY_KEEPALIVE = "keep_alive";
+    private static final int MAX_LOGS = 40;
 
     private final Context context;
     private final SharedPreferences prefs;
@@ -34,6 +38,8 @@ public final class WatchRelayBridge {
     private final NodeApi nodes;
     private final MessageApi messages;
     private final ArrayDeque<JSONObject> sendQueue = new ArrayDeque<>();
+    private final ArrayDeque<String> logs = new ArrayDeque<>();
+    private final SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss", Locale.US);
 
     private String nodeId;
     private boolean discovering;
@@ -47,6 +53,7 @@ public final class WatchRelayBridge {
     public String watchStatus = "未连接手表";
     public String cloudStatus = "未配对自建服务器";
     public String latestSummary = "暂无同步数据";
+    public JSONObject latestBio;
     private Runnable uiListener;
 
     private final Runnable reconnectTask = () -> {
@@ -61,11 +68,13 @@ public final class WatchRelayBridge {
         this.nodes = Wearable.getNodeApi(this.context);
         this.messages = Wearable.getMessageApi(this.context);
         updateCloudStatusLabel();
+        log("Bridge v0.2.0 initialized");
 
         Wearable.getServiceApi(this.context).registerServiceConnectionListener(new OnServiceConnectionListener() {
             @Override
             public void onServiceConnected() {
                 main.post(() -> {
+                    log("XMS wear service connected");
                     nextConnectAt = 0;
                     if (keepAliveEnabled() || nodeId == null) connectWatch(false);
                 });
@@ -76,6 +85,22 @@ public final class WatchRelayBridge {
                 main.post(() -> lostWatch("小米运动健康连接已断开"));
             }
         });
+    }
+
+    private void log(String msg) {
+        String entry = "[" + timeFmt.format(new Date()) + "] " + msg;
+        if (logs.size() >= MAX_LOGS) logs.removeFirst();
+        logs.addLast(entry);
+    }
+
+    public String getLogsText() {
+        if (logs.isEmpty()) return "暂无诊断日志";
+        StringBuilder sb = new StringBuilder();
+        for (String line : logs) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(line);
+        }
+        return sb.toString();
     }
 
     public void setUiListener(Runnable listener) {
@@ -97,6 +122,7 @@ public final class WatchRelayBridge {
 
     public void setKeepAlive(boolean enabled) {
         prefs.edit().putBoolean(KEY_KEEPALIVE, enabled).apply();
+        log("keepAlive=" + enabled);
         if (enabled) {
             RelaySyncService.start(context);
             connectWatch(false);
@@ -126,7 +152,6 @@ public final class WatchRelayBridge {
         }
     }
 
-    /** Pair with a self-hosted openGym instance using a 12-char pairing code. */
     public void pair(String rawServer, String code, Runnable onDone) {
         String server = OpenGymClient.cleanServer(rawServer);
         if (server.isEmpty()) {
@@ -136,6 +161,7 @@ public final class WatchRelayBridge {
             return;
         }
         cloudStatus = "正在验证配对码…";
+        log("pairing with server...");
         notifyUi();
         io.execute(() -> {
             try {
@@ -145,6 +171,7 @@ public final class WatchRelayBridge {
                 main.post(() -> {
                     saveServerAndToken(server, tok);
                     cloudStatus = "配对成功！正在拉取准备度…";
+                    log("pairing succeeded");
                     notifyUi();
                     syncReadinessToWatch();
                     if (onDone != null) onDone.run();
@@ -152,6 +179,7 @@ public final class WatchRelayBridge {
             } catch (Exception e) {
                 main.post(() -> {
                     cloudStatus = "配对失败：" + e.getMessage();
+                    log("pairing failed: " + e.getMessage());
                     notifyUi();
                     if (onDone != null) onDone.run();
                 });
@@ -169,6 +197,7 @@ public final class WatchRelayBridge {
         final long gen = ++connectGen;
         nextConnectAt = SystemClock.elapsedRealtime() + 8000;
         watchStatus = "正在查找已配对的 Redmi Watch 6…";
+        log("discovering watch, reqPerm=" + requestPermission);
         notifyUi();
 
         main.postDelayed(() -> {
@@ -178,6 +207,7 @@ public final class WatchRelayBridge {
         nodes.getConnectedNodes()
                 .addOnSuccessListener(found -> main.post(() -> {
                     if (gen != connectGen) return;
+                    log("connected nodes=" + found.size());
                     if (found.isEmpty()) { lostWatch("未发现手表，请先在小米运动健康连接"); return; }
                     if (found.size() > 1) { lostWatch("发现多个设备，请只保留目标手表连接"); return; }
                     String selected = found.get(0).id;
@@ -231,6 +261,7 @@ public final class WatchRelayBridge {
         consecutiveSendFailures = 0;
         reconnectDelayMs = 3000;
         watchStatus = "已连接 Redmi Watch 6（互联就绪）";
+        log(reused ? "watch link reused" : "watch link ready");
         notifyUi();
         if (isPaired()) syncReadinessToWatch();
     }
@@ -241,6 +272,7 @@ public final class WatchRelayBridge {
             notifyUi();
             return;
         }
+        log("launchWearApp requested");
         nodes.launchWearApp(nodeId, "/pages/index")
                 .addOnSuccessListener(ignored -> main.post(() -> {
                     watchStatus = "已发送拉起手表端指令";
@@ -248,6 +280,7 @@ public final class WatchRelayBridge {
                 }))
                 .addOnFailureListener(err -> main.post(() -> {
                     watchStatus = "拉起失败，请在手表手动打开：" + err.getMessage();
+                    log("launchWearApp failed: " + err.getMessage());
                     notifyUi();
                 }));
     }
@@ -258,6 +291,7 @@ public final class WatchRelayBridge {
             JSONObject msg = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
             if (msg.optInt("v") != 1) return;
             String type = msg.optString("type", "");
+            log("rx type=" + type + " bytes=" + bytes.length);
             if ("getReadiness".equals(type)) {
                 syncReadinessToWatch();
             } else if ("sync".equals(type)) {
@@ -268,7 +302,6 @@ public final class WatchRelayBridge {
         } catch (Exception ignored) { /* Never crash on malformed packets */ }
     }
 
-    /** Pull latest readiness + compacted fallback routine from server and push to watch. */
     public void syncReadinessToWatch() {
         if (!isPaired()) {
             cloudStatus = "请先填写服务器地址并完成 12 位配对码绑定";
@@ -278,11 +311,13 @@ public final class WatchRelayBridge {
         final String server = getServer();
         final String token = getToken();
         cloudStatus = "正在同步准备度与训练计划…";
+        log("fetching /api/watch/readiness");
         notifyUi();
         io.execute(() -> {
             try {
                 JSONObject res = OpenGymClient.fetchReadiness(server, token);
                 JSONObject bio = res.optJSONObject("biometrics");
+                JSONObject watchBio = OpenGymClient.trimBiometricsForWatch(bio, OpenGymClient.DEFAULT_MAX_BYTES - 200);
                 JSONObject fullSnap = res.optJSONObject("fallbackSnapshot");
                 JSONObject compact = fullSnap != null
                         ? OpenGymClient.compactSnapshot(fullSnap, OpenGymClient.DEFAULT_MAX_BYTES - 400)
@@ -291,11 +326,12 @@ public final class WatchRelayBridge {
                 main.post(() -> {
                     updateSummary(bio);
                     cloudStatus = "云端同步成功";
+                    log("cloud readiness ok, watchBio=" + OpenGymClient.utf8Length(watchBio) + "B");
                     notifyUi();
-                    if (bio != null) {
+                    if (watchBio != null) {
                         JSONObject packet = new JSONObject();
                         try {
-                            packet.put("v", 1).put("type", "readiness").put("biometrics", bio);
+                            packet.put("v", 1).put("type", "readiness").put("biometrics", watchBio);
                             if (compact != null && OpenGymClient.utf8Length(packet) + OpenGymClient.utf8Length(compact) + 32 <= OpenGymClient.DEFAULT_MAX_BYTES) {
                                 packet.put("fallbackSnapshot", compact);
                                 enqueuePacket(packet);
@@ -315,6 +351,7 @@ public final class WatchRelayBridge {
             } catch (Exception e) {
                 main.post(() -> {
                     cloudStatus = "同步失败：" + e.getMessage();
+                    log("cloud readiness err: " + e.getMessage());
                     notifyUi();
                 });
             }
@@ -336,12 +373,14 @@ public final class WatchRelayBridge {
                 if (compact != null) out.put("json", compact);
                 main.post(() -> {
                     cloudStatus = "训练队列已回传云端";
+                    log("outbox synced");
                     notifyUi();
                     enqueuePacket(out);
                 });
             } catch (Exception e) {
                 main.post(() -> {
                     cloudStatus = "队列回传失败：" + e.getMessage();
+                    log("outbox err: " + e.getMessage());
                     notifyUi();
                 });
             }
@@ -356,68 +395,103 @@ public final class WatchRelayBridge {
             try {
                 JSONObject res = OpenGymClient.postWellness(server, token, payload);
                 JSONObject bio = res.optJSONObject("biometrics");
+                JSONObject watchBio = OpenGymClient.trimBiometricsForWatch(bio, OpenGymClient.DEFAULT_MAX_BYTES - 200);
                 JSONObject out = new JSONObject().put("v", 1).put("type", "wellnessResult").put("ok", true);
-                if (bio != null) out.put("biometrics", bio);
+                if (watchBio != null) out.put("biometrics", watchBio);
                 main.post(() -> {
                     if (bio != null) updateSummary(bio);
-                    cloudStatus = "状态自评已写入云端";
+                    cloudStatus = "状态自评与节律已写入云端";
+                    log("wellness saved");
                     notifyUi();
                     enqueuePacket(out);
                 });
             } catch (Exception e) {
                 main.post(() -> {
                     cloudStatus = "状态写入失败：" + e.getMessage();
+                    log("wellness err: " + e.getMessage());
                     notifyUi();
                 });
             }
         });
     }
 
-    /** Push realistic demo metrics without requiring a server (for instant wrist preview). */
+    /** Push rich V2 demo metrics (with factors, confNotes & 7d chart series) without needing a server. */
     public void pushDemoSnapshot() {
-        if (nodeId == null) {
-            watchStatus = "请先连接并授权手表后再推送演示数据";
-            notifyUi();
-            return;
-        }
         try {
+            JSONArray hist = new JSONArray()
+                    .put(new JSONObject().put("d", "12-25").put("s", 5.8).put("r", 51).put("st", 28))
+                    .put(new JSONObject().put("d", "12-26").put("s", 6.5).put("r", 54).put("st", 26))
+                    .put(new JSONObject().put("d", "12-27").put("s", 7.1).put("r", 48).put("st", 21))
+                    .put(new JSONObject().put("d", "12-28").put("s", 6.2).put("r", 49).put("st", 25))
+                    .put(new JSONObject().put("d", "12-29").put("s", 7.4).put("r", 46).put("st", 19))
+                    .put(new JSONObject().put("d", "12-30").put("s", 7.8).put("r", 45).put("st", 17))
+                    .put(new JSONObject().put("d", "12-31").put("s", 7.5).put("r", 46).put("st", 18));
+
             JSONObject bio = new JSONObject()
                     .put("dataDate", "DEMO")
                     .put("weightKg", 70.0)
                     .put("waistCm", 78.5)
+                    .put("history7d", hist)
                     .put("readiness", new JSONObject()
                             .put("score", 78).put("zone", "green").put("advice", "状态良好 · 可正常主项推进")
-                            .put("grade", "A").put("confidence", "高置信·演示").put("confidencePct", 82)
+                            .put("grade", "A").put("confidence", "高置信·演示").put("confidencePct", 88)
                             .put("rhrNow", 46).put("rhrBase", 47.0).put("sleepAvgH", 7.4).put("acwr", 1.05)
-                            .put("basis", new JSONArray().put("演示数据 · RHR 基线稳定").put("7天均睡 7.4h")))
+                            .put("basis", new JSONArray().put("演示数据 · RHR 基线稳定").put("7天均睡 7.4h"))
+                            .put("factors", new JSONArray()
+                                    .put(new JSONObject().put("k", "RHR 基线").put("v", "46 vs 47.0").put("pct", 88).put("tone", "green"))
+                                    .put(new JSONObject().put("k", "7天睡眠").put("v", "7.4h").put("pct", 94).put("tone", "green"))
+                                    .put(new JSONObject().put("k", "负荷比 ACWR").put("v", "1.05").put("pct", 86).put("tone", "green"))
+                                    .put(new JSONObject().put("k", "减载周期").put("v", "正常").put("pct", 92).put("tone", "green")))
+                            .put("confNotes", new JSONArray().put("演示样本 28d 完备 (+32%)").put("7d 睡眠完备 (+30%)")))
                     .put("battery", new JSONObject()
                             .put("level", 76).put("charge", 82).put("drain", 6).put("label", "电量充沛")
                             .put("grade", "B+").put("confidence", "中高·演示").put("confidencePct", 78)
-                            .put("basis", new JSONArray().put("充电 +82 / 消耗 -6")))
+                            .put("basis", new JSONArray().put("充电 +82 / 消耗 -6"))
+                            .put("factors", new JSONArray()
+                                    .put(new JSONObject().put("k", "睡眠充电").put("v", "+82").put("pct", 82).put("tone", "green"))
+                                    .put(new JSONObject().put("k", "压力消耗").put("v", "-6").put("pct", 86).put("tone", "green")))
+                            .put("confNotes", new JSONArray().put("透明线性充放电演示模型")))
                     .put("fitnessAge", new JSONObject()
                             .put("age", 18).put("chronoAge", 20).put("delta", -2).put("vo2max", 56.2).put("waistMissing", false)
-                            .put("grade", "B").put("confidence", "中·体能代理").put("confidencePct", 66)
-                            .put("basis", new JSONArray().put("心肺体能估算 · 非血管年龄")))
+                            .put("grade", "B").put("confidence", "中·体能代理").put("confidencePct", 68)
+                            .put("basis", new JSONArray().put("心肺体能估算 · 非血管年龄"))
+                            .put("factors", new JSONArray()
+                                    .put(new JSONObject().put("k", "估 VO₂max").put("v", "56.2").put("pct", 72).put("tone", "green"))
+                                    .put(new JSONObject().put("k", "腰围输入").put("v", "78.5 cm").put("pct", 90).put("tone", "green")))
+                            .put("confNotes", new JSONArray().put("已含演示腰围，非 PPG 血管年龄")))
                     .put("moodArousal", new JSONObject()
                             .put("arousalState", "平稳唤醒").put("arousalLevel", "low")
                             .put("emaMood", "平静").put("emaEnergy", 4)
-                            .put("grade", "B·EMA").put("confidence", "需3秒自评").put("confidencePct", 55)
-                            .put("note", "传感器仅测唤醒度，正负靠3秒自评"));
-            JSONObject packet = new JSONObject().put("v", 1).put("type", "readiness").put("biometrics", bio);
+                            .put("grade", "B·EMA").put("confidence", "需3秒自评").put("confidencePct", 82)
+                            .put("note", "传感器仅测唤醒度，正负靠3秒自评")
+                            .put("factors", new JSONArray()
+                                    .put(new JSONObject().put("k", "生理唤醒度").put("v", "平稳").put("pct", 32).put("tone", "green"))
+                                    .put(new JSONObject().put("k", "EMA 自评").put("v", "平静").put("pct", 95).put("tone", "green")))
+                            .put("confNotes", new JSONArray().put("已完成演示 3 秒自评闭环")));
+
             updateSummary(bio);
-            enqueuePacket(packet);
-            watchStatus = "已推送本地演示数据到手表";
+            log("demo snapshot loaded (chart updated)");
+            if (nodeId == null) {
+                watchStatus = "已渲染手机趋势图（连手表后同步推送）";
+                notifyUi();
+                return;
+            }
+            JSONObject watchBio = OpenGymClient.trimBiometricsForWatch(bio, OpenGymClient.DEFAULT_MAX_BYTES - 200);
+            enqueuePacket(new JSONObject().put("v", 1).put("type", "readiness").put("biometrics", watchBio));
+            watchStatus = "已推送 V0.2.0 演示数据到手表";
             notifyUi();
         } catch (Exception ignored) {}
     }
 
     private void updateSummary(JSONObject bio) {
         if (bio == null) return;
+        latestBio = bio;
         JSONObject r = bio.optJSONObject("readiness");
         JSONObject b = bio.optJSONObject("battery");
         String score = r != null && r.has("score") ? String.valueOf(r.opt("score")) : "--";
+        String rConf = r != null && r.has("confidencePct") ? (r.opt("confidencePct") + "%") : "";
         String level = b != null && b.has("level") ? String.valueOf(b.opt("level")) : "--";
-        latestSummary = "准备度 " + score + " 分（A） · 精力电池 " + level + "%（B+） · " + bio.optString("dataDate", "");
+        latestSummary = "准备度 " + score + " 分（A·" + rConf + "） · 电池 " + level + "%（B+） · " + bio.optString("dataDate", "");
     }
 
     private void enqueuePacket(JSONObject packet) {
@@ -433,16 +507,19 @@ public final class WatchRelayBridge {
         byte[] data = packet.toString().getBytes(StandardCharsets.UTF_8);
         if (data.length > 4096) {
             watchStatus = "数据包超限 (" + data.length + " B)，已跳过";
+            log("tx DROPPED oversized=" + data.length + "B");
             notifyUi();
             drainQueue();
             return;
         }
         final long gen = ++sendGen;
         sending = true;
+        log("tx type=" + packet.optString("type") + " bytes=" + data.length);
         main.postDelayed(() -> {
             if (sending && gen == sendGen) {
                 sending = false;
                 consecutiveSendFailures++;
+                log("tx timeout #" + consecutiveSendFailures);
                 if (consecutiveSendFailures >= 2) lostWatch("发送超时，正在自动重连…");
                 else { sendQueue.addFirst(packet); drainQueue(); }
             }
@@ -453,12 +530,14 @@ public final class WatchRelayBridge {
                     if (gen != sendGen) return;
                     sending = false;
                     consecutiveSendFailures = 0;
+                    log("tx ok");
                     main.postDelayed(this::drainQueue, 200);
                 }))
                 .addOnFailureListener(err -> main.post(() -> {
                     if (gen != sendGen) return;
                     sending = false;
                     consecutiveSendFailures++;
+                    log("tx err #" + consecutiveSendFailures + ": " + err.getMessage());
                     if (consecutiveSendFailures >= 2) lostWatch("发送失败，自动重连中：" + err.getMessage());
                     else { sendQueue.addFirst(packet); main.postDelayed(this::drainQueue, 1200); }
                 }));
@@ -479,6 +558,7 @@ public final class WatchRelayBridge {
         sendGen++;
         nextConnectAt = SystemClock.elapsedRealtime() + 3000;
         watchStatus = msg;
+        log("link lost: " + msg);
         notifyUi();
         if (old != null) messages.removeListener(old);
         if (keepAliveEnabled()) {

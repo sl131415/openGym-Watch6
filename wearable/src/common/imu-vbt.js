@@ -98,9 +98,11 @@ function createTracker(opts) {
       ? (lastUpMs / 1000).toFixed(1) + 's / ' + (lastDownMs / 1000).toFixed(1) + 's'
       : '-- / --'
 
+    const alertTier = velLossPct >= 35 ? 2 : velLossPct >= 20 ? 1 : 0
     return {
       reps,
       velLossPct,
+      alertTier,
       tempoText,
       cue,
       grade: 'B+',

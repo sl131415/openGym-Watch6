@@ -40,7 +40,10 @@
         <image class="card-bg" src="/common/cards/card_train.png"></image>
         <div class="set-head">
           <text class="set-tag">{{ setTag }}</text>
-          <text class="set-skip" onclick="skipCurrentSet">跳过</text>
+          <div class="set-head-btns">
+            <text class="set-list-btn" onclick="openExList">列表</text>
+            <text class="set-skip" onclick="skipCurrentSet">跳过</text>
+          </div>
         </div>
         <text class="ex-name" onclick="openWorkoutMenu">{{ exName }}</text>
 
@@ -63,16 +66,41 @@
           </div>
         </div>
 
-        <!-- Optional 50Hz IMU rep & velocity-loss toggle -->
-        <div class="imu-bar" onclick="toggleImu" style="background-color: {{ imuOn ? '#0D2B18' : '#181C24' }}; border-color: {{ imuOn ? '#30D158' : '#2C3340' }};">
-          <image class="imu-icon" src="{{ imuOn ? '/common/icons/imu_on.png' : '/common/icons/imu_off.png' }}"></image>
-          <text class="imu-text" style="color: {{ imuOn ? '#30D158' : '#AEAEB2' }};">{{ imuText }}</text>
-          <text class="grade-pill-xs">B+·50Hz</text>
+        <!-- Optional 50Hz IMU rep, velocity-loss bar & one-tap apply -->
+        <div class="imu-bar" style="background-color: {{ imuOn ? '#0D2B18' : '#181C24' }}; border-color: {{ imuBarBorder }};">
+          <div class="imu-top-row">
+            <div class="imu-tap-zone" onclick="toggleImu">
+              <image class="imu-icon" src="{{ imuOn ? '/common/icons/imu_on.png' : '/common/icons/imu_off.png' }}"></image>
+              <text class="imu-text" style="color: {{ imuBarColor }};">{{ imuText }}</text>
+            </div>
+            <text class="imu-apply-btn" if="{{ imuOn && imuReps > 0 && !isTimedEx }}" onclick="applyImuReps">回填</text>
+            <text class="grade-pill-xs" if="{{ !(imuOn && imuReps > 0 && !isTimedEx) }}">B+·50Hz</text>
+          </div>
+          <div class="imu-track" if="{{ imuOn }}">
+            <div class="imu-fill" style="width: {{ imuLossWidth }}px; background-color: {{ imuBarColor }};"></div>
+          </div>
         </div>
 
         <div class="done-btn" onclick="completeSet">
           <text class="done-btn-text">{{ doneBtnText }}</text>
         </div>
+      </div>
+
+      <!-- Exercise Switcher Drawer -->
+      <div class="card" if="{{ gymView === 'exercises' }}">
+        <image class="card-bg" src="/common/cards/card_train.png"></image>
+        <div class="detail-head">
+          <text class="detail-title">动作列表切换</text>
+          <text class="detail-back" onclick="backToSet">‹ 返回</text>
+        </div>
+        <list class="ex-list">
+          <list-item type="ex-row" class="ex-list-row" for="{{ exerciseItems }}">
+            <div class="ex-list-card" onclick="jumpExercise($idx)" style="border-color: {{ $item.active ? '#30D158' : '#2A303C' }}; background-color: {{ $item.active ? '#102418' : '#171C24' }};">
+              <text class="ex-list-name" style="color: {{ $item.active ? '#64F08E' : '#F5F5F7' }};">{{ $item.name }}</text>
+              <text class="ex-list-prog" style="color: {{ $item.done >= $item.total ? '#30D158' : '#98A0AD' }};">{{ $item.done }}/{{ $item.total }}</text>
+            </div>
+          </list-item>
+        </list>
       </div>
 
       <!-- Rest Countdown View -->
@@ -134,19 +162,51 @@
       </div>
     </div>
 
-    <!-- ============ TAB 1: 准备度 & 5大科学算法 (with Evidence Grades) ============ -->
+    <!-- ============ TAB 1: 准备度 & 5大科学算法 (with Drill-down Detail) ============ -->
     <div class="content" if="{{ activeTab === 1 }}">
-      <list class="bio-list">
+      <!-- Algorithm Transparent Detail Overlay -->
+      <div class="card" if="{{ bioDetailKey !== '' }}">
+        <image class="card-bg" src="/common/cards/card_detail.png"></image>
+        <div class="detail-head">
+          <text class="detail-title">{{ detailTitle }}</text>
+          <text class="detail-back" onclick="closeBioDetail">‹ 返回</text>
+        </div>
+        <div class="detail-hero">
+          <text class="detail-val" style="color: {{ detailColor }};">{{ detailValue }}</text>
+          <text class="grade-chip" style="color: {{ detailColor }}; border-color: {{ detailColor }};">{{ detailGradeText }}</text>
+        </div>
+        <list class="detail-list">
+          <list-item type="d-fac" class="d-fac-row" for="{{ detailFactors }}">
+            <div class="d-fac-box">
+              <div class="d-fac-top">
+                <text class="d-fac-k">{{ $item.k }}</text>
+                <text class="d-fac-v" style="color: {{ $item.color }};">{{ $item.v }}</text>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: {{ $item.barW }}px; background-color: {{ $item.color }};"></div>
+              </div>
+            </div>
+          </list-item>
+          <list-item type="d-note" class="d-note-row" for="{{ detailNotes }}">
+            <text class="d-note-txt">• {{ $item }}</text>
+          </list-item>
+        </list>
+      </div>
+
+      <list class="bio-list" if="{{ bioDetailKey === '' }}">
         <!-- 1. Training Readiness (Grade A) -->
         <list-item type="bio-hero" class="bio-hero-row">
-          <div class="bio-hero" style="border-color: {{ bioZoneColor }}; background-color: {{ bioZoneBg }};">
+          <div class="bio-hero" onclick="openBioDetail('readiness')" style="border-color: {{ bioZoneColor }}; background-color: {{ bioZoneBg }};">
             <div class="bio-head">
-              <text class="bio-title">训练准备度</text>
+              <text class="bio-title">训练准备度 ›</text>
               <text class="grade-chip" style="color: {{ bioZoneColor }}; border-color: {{ bioZoneColor }};">A级 · {{ bio.readiness.confidence }} {{ bio.readiness.confidencePct }}%</text>
             </div>
             <div class="bio-score-row">
               <text class="bio-score" style="color: {{ bioZoneColor }};">{{ readinessScoreText }}</text>
               <text class="bio-advice">{{ bio.readiness.advice }}</text>
+            </div>
+            <div class="mini-track">
+              <div class="mini-fill" style="width: {{ readinessBarW }}px; background-color: {{ bioZoneColor }};"></div>
             </div>
             <text class="bio-sub">{{ readinessDetail }}</text>
           </div>
@@ -154,21 +214,24 @@
 
         <!-- 2. Energy Battery (Grade B+) -->
         <list-item type="bio-card" class="bio-row">
-          <div class="bio-card">
+          <div class="bio-card" onclick="openBioDetail('battery')">
             <div class="bio-head">
-              <text class="bio-ctitle">精力电池</text>
+              <text class="bio-ctitle">精力电池 ›</text>
               <text class="grade-chip grade-blue">B+ · {{ bio.battery.confidence }} {{ bio.battery.confidencePct }}%</text>
             </div>
             <text class="bio-cval">{{ batteryValText }}</text>
+            <div class="mini-track">
+              <div class="mini-fill" style="width: {{ batteryBarW }}px; background-color: #0A84FF;"></div>
+            </div>
             <text class="bio-csub">{{ batterySub }}</text>
           </div>
         </list-item>
 
         <!-- 3. Cardiorespiratory Fitness Age (NTNU HUNT, Grade B) -->
         <list-item type="bio-card" class="bio-row">
-          <div class="bio-card">
+          <div class="bio-card" onclick="openBioDetail('fitnessAge')">
             <div class="bio-head">
-              <text class="bio-ctitle">心肺体能年龄</text>
+              <text class="bio-ctitle">心肺体能年龄 ›</text>
               <text class="grade-chip grade-amber">B · {{ bio.fitnessAge.confidence }} {{ bio.fitnessAge.confidencePct }}%</text>
             </div>
             <text class="bio-cval">{{ fitAgeValText }}</text>
@@ -178,24 +241,24 @@
 
         <!-- 4. Autonomic Arousal x EMA Mood (Grade B·EMA) -->
         <list-item type="bio-card" class="bio-row">
-          <div class="bio-card">
+          <div class="bio-card" onclick="openBioDetail('moodArousal')">
             <div class="bio-head">
-              <text class="bio-ctitle">生理唤醒 × 情绪</text>
+              <text class="bio-ctitle">生理唤醒 × 情绪 ›</text>
               <text class="grade-chip grade-cyan">B·EMA {{ bio.moodArousal.confidencePct }}%</text>
             </div>
             <text class="bio-cval">{{ moodValText }}</text>
-            <text class="bio-csub">传感器仅测唤醒度 · 正负靠3秒自评</text>
+            <text class="bio-csub">传感器仅测唤醒度 · 点此看置信明细</text>
           </div>
         </list-item>
 
         <!-- 5. IMU Spec (Grade B+) -->
         <list-item type="bio-card" class="bio-row">
-          <div class="bio-card">
+          <div class="bio-card" onclick="openBioDetail('imu')">
             <div class="bio-head">
-              <text class="bio-ctitle">力量 IMU 监测</text>
+              <text class="bio-ctitle">力量 IMU 监测 ›</text>
               <text class="grade-chip grade-green">B+ · 50Hz {{ bio.imuSpec.confidencePct }}%</text>
             </div>
-            <text class="bio-csub">训练页一键开启：计数 / Tempo / 掉速代理</text>
+            <text class="bio-csub">双段震动提醒 · 点此看原理与局限边界</text>
           </div>
         </list-item>
 
@@ -227,8 +290,24 @@
         </div>
       </div>
 
+      <!-- Active Sunlight 10m Overlay -->
+      <div class="card" if="{{ !napRunning && sunRunning }}">
+        <image class="card-bg" src="/common/cards/card_ready_amber.png"></image>
+        <text class="rest-kicker">晨间户外光照 · 昼夜节律锚点</text>
+        <text class="rest-big" style="color: #FFC43D;">{{ sunCountdownText }}</text>
+        <text class="rest-next">自然光直射视线方向（勿直视太阳）</text>
+        <div class="rest-btns">
+          <div class="mini-btn" onclick="finishSunlightEarly">
+            <text class="mini-btn-text" style="color: #30D158;">已晒满打卡</text>
+          </div>
+          <div class="mini-btn mini-skip" onclick="stopSunlight">
+            <text class="mini-btn-text" style="color: #FF453A;">暂停</text>
+          </div>
+        </div>
+      </div>
+
       <!-- Rhythm Cards List -->
-      <list class="rhythm-list" if="{{ !napRunning }}">
+      <list class="rhythm-list" if="{{ !napRunning && !sunRunning }}">
         <list-item type="nap" class="r-row-lg">
           <div class="r-card r-card-purple">
             <div class="r-top">
@@ -244,6 +323,19 @@
                 <text class="r-btn-txt">防沉 22m</text>
               </div>
             </div>
+          </div>
+        </list-item>
+
+        <list-item type="sun" class="r-row">
+          <div class="r-card" onclick="startSunlight" style="border-color: {{ sunDone ? '#30D158' : '#5E4B1E' }};">
+            <div class="r-top">
+              <div class="r-icon-title">
+                <image class="r-sun-icon" src="/common/icons/sun_10m.png"></image>
+                <text class="r-title-sm">晨间户外光照 10m</text>
+              </div>
+              <text class="r-status" style="color: {{ sunDone ? '#30D158' : '#FFC43D' }};">{{ sunText }}</text>
+            </div>
+            <text class="r-sub">{{ sunSub }}</text>
           </div>
         </list-item>
 
@@ -404,16 +496,19 @@ let sensor = null
 let clockTimer = null
 let restTimer = null
 let napTimer = null
+let sunTimer = null
 let drillTimer = null
 let reconnectTimer = null
 let vibeTimer = null
 let imuTracker = imuMod.createTracker()
+let imuAlertedTier = 0
 let alive = false
 let visible = false
 let connected = false
 let screenReq = false
 let restEndsAt = 0
 let napEndsAt = 0
+let sunEndsAt = 0
 let drillStartAt = 0
 let lastDrillVibe = ''
 let appState = session.emptyState()
@@ -461,6 +556,12 @@ export default {
     doneBtnText: '完成本组',
     imuOn: false,
     imuText: '开启 50Hz IMU 计数/掉速',
+    imuReps: 0,
+    imuLossPct: 0,
+    imuLossWidth: 0,
+    imuBarColor: '#AEAEB2',
+    imuBarBorder: '#2C3340',
+    exerciseItems: [],
     restText: '01:30',
     nextSetText: '下一组',
     sumName: '',
@@ -468,9 +569,18 @@ export default {
     sumSets: 0,
     sumVol: 0,
     bio: defaults.EMPTY_BIOMETRICS,
+    bioDetailKey: '',
+    detailTitle: '',
+    detailValue: '',
+    detailGradeText: '',
+    detailColor: '#0A84FF',
+    detailFactors: [],
+    detailNotes: [],
     readinessScoreText: '--',
-    readinessDetail: '等待同步 health.db / openGym',
+    readinessBarW: 0,
+    readinessDetail: '等待同步云端健康库',
     batteryValText: '--%',
+    batteryBarW: 0,
     batterySub: '睡眠充 - 压力/活动/训练消耗',
     fitAgeValText: '-- 岁',
     fitAgeSub: 'NTNU HUNT 估算 VO₂max · 缺腰围降级',
@@ -479,6 +589,11 @@ export default {
     napRunning: false,
     napTargetMin: 26,
     napCountdownText: '26:00',
+    sunRunning: false,
+    sunCountdownText: '10:00',
+    sunDone: false,
+    sunText: '待晒 10m',
+    sunSub: '户外自然光 10 分钟 · 抑制褪黑素',
     caffeineText: '距 14:00 咖啡因线 --',
     minoActive: false,
     minoText: '未开始',
@@ -538,6 +653,7 @@ export default {
     this.stopReconnectLoop()
     this.stopRestTimer()
     this.stopNapTimer()
+    this.stopSunTimer()
     this.stopDrillTimer()
     this.stopImu()
     if (vibeTimer) clearTimeout(vibeTimer)
@@ -555,8 +671,10 @@ export default {
   },
   onBackPress() {
     if (this.drillMode !== '') { this.stopDrill(); return true }
+    if (this.sunRunning) { this.stopSunlight(); return true }
     if (this.napRunning) { this.stopNap(); return true }
-    if (this.activeTab === 0 && this.gymView === 'menu') { this.backToSet(); return true }
+    if (this.activeTab === 1 && this.bioDetailKey !== '') { this.closeBioDetail(); return true }
+    if (this.activeTab === 0 && (this.gymView === 'menu' || this.gymView === 'exercises')) { this.backToSet(); return true }
     if (this.activeTab !== 0) { this.switchTab(0); return true }
     return false
   },
@@ -710,8 +828,13 @@ export default {
       this.diagText = '同步完成 · 待传 ' + outbox.length
       this.persist()
     } else if (msg.type === 'wellnessResult' && msg.ok) {
-      this.wellnessSavedHint = '已入云端 ✓'
-      if (msg.biometrics) { bioData = msg.biometrics; this.refreshBioUi() }
+      if (msg.biometrics) {
+        bioData = msg.biometrics
+        this.refreshBioUi()
+        if (this.bioDetailKey !== '') this.openBioDetail(this.bioDetailKey)
+      }
+      const mConf = bioData && bioData.moodArousal && bioData.moodArousal.confidencePct ? bioData.moodArousal.confidencePct : 82
+      this.wellnessSavedHint = '已闭环 · ' + mConf + '% ✓'
       this.vibe('short', false)
       this.persist()
     }
@@ -762,7 +885,7 @@ export default {
     try { require('@system.brightness').setKeepScreenOn({ keepScreenOn: on, fail: () => {} }) } catch (e) {}
   },
   updateKeepScreen() {
-    const need = visible && ((this.activeTab === 0 && (this.gymView === 'set' || this.gymView === 'rest')) || this.drillMode !== '' || this.napRunning)
+    const need = visible && ((this.activeTab === 0 && (this.gymView === 'set' || this.gymView === 'rest')) || this.drillMode !== '' || this.napRunning || this.sunRunning)
     this.setKeepScreen(need)
   },
 
@@ -864,6 +987,12 @@ export default {
   },
   startImu() {
     imuTracker.reset()
+    imuAlertedTier = 0
+    this.imuReps = 0
+    this.imuLossPct = 0
+    this.imuLossWidth = 0
+    this.imuBarColor = '#30D158'
+    this.imuBarBorder = '#30D158'
     try {
       sensor = require('@system.sensor')
       this.imuOn = true
@@ -873,8 +1002,18 @@ export default {
         callback: ret => {
           if (!alive || !this.imuOn) return
           const snap = imuTracker.push(ret.x || 0, ret.y || 0, ret.z || 0, Date.now())
+          this.imuReps = snap.reps
+          this.imuLossPct = snap.velLossPct
+          this.imuLossWidth = Math.max(0, Math.min(332, Math.round(snap.velLossPct * 3.32)))
+          const col = snap.velLossPct >= 35 ? '#FF453A' : snap.velLossPct >= 20 ? '#FF9F0A' : '#30D158'
+          this.imuBarColor = col
+          this.imuBarBorder = col
+          if (snap.alertTier > imuAlertedTier) {
+            imuAlertedTier = snap.alertTier
+            this.vibe(snap.alertTier >= 2 ? 'long' : 'short', snap.alertTier >= 2)
+          }
           if (snap.reps > 0) {
-            this.imuText = snap.reps + '次 · ' + snap.tempoText + (snap.velLossPct >= 20 ? (' · 掉' + snap.velLossPct + '%') : '')
+            this.imuText = snap.reps + '次 · ' + snap.tempoText + (snap.velLossPct >= 15 ? (' · 掉' + snap.velLossPct + '%') : '')
           } else {
             this.imuText = '50Hz IMU · ' + snap.cue
           }
@@ -882,18 +1021,34 @@ export default {
         fail: () => {
           this.imuOn = false
           this.imuText = '当前固件加速度计不可用'
+          this.imuBarColor = '#AEAEB2'
+          this.imuBarBorder = '#2C3340'
         },
       })
     } catch (e) {
       this.imuOn = false
       this.imuText = 'IMU 不可用（可手动调数）'
+      this.imuBarColor = '#AEAEB2'
+      this.imuBarBorder = '#2C3340'
+    }
+  },
+  applyImuReps() {
+    if (this.imuReps > 0 && !this.isTimedEx) {
+      this.curReps = this.imuReps
+      this.vibe('short', false)
     }
   },
   stopImu() {
     if (sensor && this.imuOn) {
       try { sensor.unsubscribeAccelerometer() } catch (e) {}
     }
+    imuAlertedTier = 0
     this.imuOn = false
+    this.imuReps = 0
+    this.imuLossPct = 0
+    this.imuLossWidth = 0
+    this.imuBarColor = '#AEAEB2'
+    this.imuBarBorder = '#2C3340'
     this.imuText = '开启 50Hz IMU 计数/掉速'
   },
   completeSet() {
@@ -978,6 +1133,24 @@ export default {
     this.renderCurSet()
     this.vibe('short', false)
   },
+  openExList() {
+    const w = appState.workout
+    if (!w) return
+    this.stopImu()
+    this.exerciseItems = w.entries.map((entry, idx) => {
+      const doneCount = entry.sets.filter(s => s.done).length
+      return { name: entry.name, done: doneCount, total: entry.sets.length, active: idx === appState.entryIndex }
+    })
+    this.gymView = 'exercises'
+  },
+  jumpExercise(idx) {
+    const w = appState.workout
+    if (!w || idx < 0 || idx >= w.entries.length) return
+    appState.entryIndex = idx
+    this.gymView = 'set'
+    this.renderCurSet()
+    this.vibe('short', false)
+  },
   openWorkoutMenu() { this.stopImu(); this.gymView = 'menu' },
   backToSet() { this.gymView = 'set'; this.renderCurSet() },
   finishWorkout(discard) {
@@ -1015,10 +1188,12 @@ export default {
     this.bioZoneBg = zone === 'green' ? '#0C2115' : zone === 'red' ? '#241010' : '#24190A'
     this.readyCardBg = zone === 'green' ? '/common/cards/card_ready_green.png' : zone === 'red' ? '/common/cards/card_ready_red.png' : '/common/cards/card_ready_amber.png'
     this.readinessScoreText = r.score != null ? String(r.score) : '--'
+    this.readinessBarW = r.score != null ? Math.max(8, Math.min(364, Math.round(r.score * 3.64))) : 0
     this.readyBannerText = r.score != null ? ('准备度 ' + r.score + ' · ' + (zone === 'red' ? '建议减载' : zone === 'green' ? '状态佳' : '控量')) : '准备度 · 待同步'
     this.readinessDetail = (r.basis && r.basis.length) ? r.basis.slice(0, 2).join(' · ') : '待同步'
     const bt = this.bio.battery || {}
     this.batteryValText = bt.level != null ? (bt.level + '% · ' + (bt.label || '')) : '--%'
+    this.batteryBarW = bt.level != null ? Math.max(8, Math.min(364, Math.round(bt.level * 3.64))) : 0
     this.batterySub = (bt.basis && bt.basis.length) ? bt.basis.join(' | ') : '透明充放电模型'
     const fa = this.bio.fitnessAge || {}
     this.fitAgeValText = fa.age != null ? (fa.age + ' 岁' + (fa.vo2max != null ? (' · VO₂ ' + fa.vo2max) : '')) : '-- 岁'
@@ -1026,6 +1201,79 @@ export default {
     const m = this.bio.moodArousal || {}
     this.moodValText = (m.emaMood ? (m.emaMood + ' · ') : '') + (m.arousalState || '待同步')
   },
+  openBioDetail(key) {
+    const toneColor = t => t === 'green' ? '#30D158' : t === 'red' ? '#FF453A' : '#FF9F0A'
+    const mapFac = arr => (Array.isArray(arr) ? arr : []).map(f => ({
+      k: f.k || '',
+      v: f.v || '--',
+      barW: Math.max(10, Math.min(336, Math.round((f.pct || 0) * 3.36))),
+      color: toneColor(f.tone),
+    }))
+    const b = bioData || defaults.EMPTY_BIOMETRICS
+    if (key === 'readiness') {
+      const r = b.readiness || {}
+      this.detailTitle = '训练准备度拆解'
+      this.detailValue = r.score != null ? (r.score + ' 分') : '--'
+      this.detailColor = this.bioZoneColor
+      this.detailGradeText = 'A级 · ' + (r.confidencePct || 0) + '%'
+      this.detailFactors = mapFac(r.factors && r.factors.length ? r.factors : [
+        { k: 'RHR 基线', v: r.rhrNow != null ? (r.rhrNow + ' vs ' + (r.rhrBase || '--')) : '待同步', pct: 60, tone: 'amber' },
+        { k: '7天睡眠', v: r.sleepAvgH != null ? (r.sleepAvgH + 'h') : '待同步', pct: 50, tone: 'amber' },
+      ])
+      this.detailNotes = (r.confNotes && r.confNotes.length) ? r.confNotes : ['连接手机桥同步 28d 样本即可获得高置信度']
+    } else if (key === 'battery') {
+      const bt = b.battery || {}
+      this.detailTitle = '精力电池账单'
+      this.detailValue = bt.level != null ? (bt.level + '%') : '--%'
+      this.detailColor = '#0A84FF'
+      this.detailGradeText = 'B+ · ' + (bt.confidencePct || 0) + '%'
+      this.detailFactors = mapFac(bt.factors && bt.factors.length ? bt.factors : [
+        { k: '睡眠充电', v: '+' + (bt.charge || 0), pct: bt.charge || 0, tone: 'green' },
+        { k: '总消耗', v: '-' + (bt.drain || 0), pct: Math.max(10, 100 - (bt.drain || 0)), tone: 'amber' },
+      ])
+      this.detailNotes = (bt.confNotes && bt.confNotes.length) ? bt.confNotes : ['透明线性充放电模型，参数公开无黑盒']
+    } else if (key === 'fitnessAge') {
+      const fa = b.fitnessAge || {}
+      this.detailTitle = '心肺体能年龄'
+      this.detailValue = fa.age != null ? (fa.age + ' 岁') : '--'
+      this.detailColor = '#FFBA42'
+      this.detailGradeText = 'B · ' + (fa.confidencePct || 0) + '%'
+      this.detailFactors = mapFac(fa.factors && fa.factors.length ? fa.factors : [
+        { k: '估 VO₂max', v: fa.vo2max != null ? String(fa.vo2max) : '待同步', pct: 70, tone: 'green' },
+        { k: '腰围输入', v: fa.waistMissing ? '缺(按77cm)' : '已实测', pct: fa.waistMissing ? 35 : 90, tone: fa.waistMissing ? 'amber' : 'green' },
+      ])
+      this.detailNotes = (fa.confNotes && fa.confNotes.length) ? fa.confNotes : ['非 PPG 动脉硬化血管年龄，仅作有氧体能代理']
+    } else if (key === 'moodArousal') {
+      const m = b.moodArousal || {}
+      this.detailTitle = '唤醒度 × EMA'
+      this.detailValue = m.emaMood || m.arousalState || '待自评'
+      this.detailColor = '#5CD4E8'
+      this.detailGradeText = 'B·EMA ' + (m.confidencePct || 0) + '%'
+      this.detailFactors = mapFac(m.factors && m.factors.length ? m.factors : [
+        { k: '生理唤醒度', v: m.arousalState || '待同步', pct: 55, tone: 'amber' },
+        { k: 'EMA 自评', v: m.emaMood || '未自评', pct: m.emaMood ? 95 : 20, tone: m.emaMood ? 'green' : 'amber' },
+      ])
+      this.detailNotes = (m.confNotes && m.confNotes.length) ? m.confNotes : ['传感器只测唤醒度，无法分辨兴奋与焦虑']
+    } else {
+      const im = b.imuSpec || {}
+      this.detailTitle = '50Hz IMU 原理'
+      this.detailValue = '端侧直跑'
+      this.detailColor = '#30D158'
+      this.detailGradeText = 'B+ · ' + (im.confidencePct || 74) + '%'
+      this.detailFactors = mapFac([
+        { k: '采样频率', v: '50Hz game', pct: 86, tone: 'green' },
+        { k: '掉速预警', v: '20% / 35%', pct: 74, tone: 'amber' },
+        { k: '抗漂移', v: '标量去重力', pct: 82, tone: 'green' },
+      ])
+      this.detailNotes = [
+        '训练单组内开启：掉速 ≥20% 短震、≥35% 长震',
+        '受佩戴松紧与动作幅度影响，支持「回填」或手动改数',
+      ]
+    }
+    this.bioDetailKey = key
+    this.vibe('short', false)
+  },
+  closeBioDetail() { this.bioDetailKey = ''; this.vibe('short', false) },
 
   /* ---------- Tab 2: Rhythm Protocols ---------- */
   refreshRhythmUi() {
@@ -1052,7 +1300,48 @@ export default {
     }
     this.bedDoneCount = bedDone
     this.nextBedLabel = nextLabel
+    const sun = rhythmMod.sunlightStatus(rhythmState)
+    this.sunDone = sun.done
+    this.sunText = sun.label
+    this.sunSub = sun.sub
   },
+  startSunlight() {
+    if (this.sunDone) {
+      rhythmState.sunlightDone = false
+      this.refreshRhythmUi()
+      this.pushRhythmToCloud()
+      this.persist()
+      this.vibe('short', false)
+      return
+    }
+    this.stopSunTimer()
+    sunEndsAt = Date.now() + rhythmMod.SUNLIGHT_SEC * 1000
+    this.sunRunning = true
+    const tickSun = () => {
+      const left = Math.ceil((sunEndsAt - Date.now()) / 1000)
+      if (left <= 0) {
+        this.finishSunlightEarly()
+        return
+      }
+      this.sunCountdownText = rhythmMod.formatCountdown(left)
+    }
+    tickSun()
+    sunTimer = setInterval(tickSun, 1000)
+    this.vibe('short', false)
+    this.updateKeepScreen()
+  },
+  finishSunlightEarly() {
+    this.stopSunTimer()
+    this.sunRunning = false
+    rhythmState.sunlightDone = true
+    this.refreshRhythmUi()
+    this.pushRhythmToCloud()
+    this.persist()
+    this.vibe('long', false)
+    this.updateKeepScreen()
+  },
+  stopSunTimer() { if (sunTimer) clearInterval(sunTimer); sunTimer = null },
+  stopSunlight() { this.stopSunTimer(); this.sunRunning = false; this.updateKeepScreen() },
   startNap(min) {
     this.stopNapTimer()
     this.napTargetMin = min
@@ -1125,6 +1414,7 @@ export default {
         minoxidil: rhythmState.minoxidilEndAt > Date.now(),
         supps: suppKeys,
         bedtime: this.bedDoneCount,
+        sunlight: !!rhythmState.sunlightDone,
         kegel: rhythmState.kegelCount,
         breath: rhythmState.breathCount,
       },
@@ -1224,22 +1514,36 @@ export default {
 
 /* Tab 0 Set */
 .set-head { position: absolute; left: 22px; top: 16px; width: 352px; height: 28px; flex-direction: row; justify-content: space-between; align-items: center; }
-.set-tag { font-size: 18px; color: #30D158; width: 220px; height: 26px; line-height: 26px; }
-.set-skip { font-size: 17px; color: #98989D; width: 70px; height: 26px; line-height: 26px; text-align: right; }
+.set-tag { font-size: 18px; color: #30D158; width: 190px; height: 26px; line-height: 26px; }
+.set-head-btns { width: 138px; height: 26px; flex-direction: row; justify-content: flex-end; align-items: center; }
+.set-list-btn { font-size: 15px; color: #8AC8FF; width: 58px; height: 24px; line-height: 22px; border-radius: 12px; background-color: #132236; border-width: 1px; border-style: solid; border-color: #29466A; text-align: center; margin-right: 10px; }
+.set-skip { font-size: 17px; color: #98989D; width: 58px; height: 26px; line-height: 26px; text-align: right; }
 .ex-name { position: absolute; left: 22px; top: 46px; width: 352px; height: 40px; line-height: 40px; font-size: 26px; color: #FFFFFF; }
-.tiles-row { position: absolute; left: 20px; top: 96px; width: 356px; height: 136px; flex-direction: row; justify-content: space-between; }
-.tile-box { position: absolute; left: 0px; top: 0px; width: 172px; height: 136px; border-radius: 22px; background-color: #181E26; border-width: 1px; border-style: solid; border-color: #2E3845; flex-direction: column; align-items: center; }
+.tiles-row { position: absolute; left: 20px; top: 94px; width: 356px; height: 134px; flex-direction: row; justify-content: space-between; }
+.tile-box { position: absolute; left: 0px; top: 0px; width: 172px; height: 134px; border-radius: 22px; background-color: #181E26; border-width: 1px; border-style: solid; border-color: #2E3845; flex-direction: column; align-items: center; }
 .tile-right { left: 184px; }
 .tile-lbl { width: 148px; height: 24px; line-height: 24px; font-size: 15px; color: #8E99A8; text-align: center; margin-top: 8px; }
-.tile-val { width: 148px; height: 54px; line-height: 54px; font-size: 40px; color: #FFFFFF; text-align: center; }
+.tile-val { width: 148px; height: 52px; line-height: 52px; font-size: 40px; color: #FFFFFF; text-align: center; }
 .tile-btns { width: 148px; height: 38px; flex-direction: row; justify-content: space-between; margin-top: 4px; }
 .t-adj { width: 66px; height: 36px; line-height: 34px; border-radius: 12px; background-color: #27303D; font-size: 26px; color: #FFFFFF; text-align: center; }
-.imu-bar { position: absolute; left: 20px; top: 242px; width: 356px; height: 40px; border-radius: 20px; border-width: 1px; border-style: solid; flex-direction: row; align-items: center; padding-left: 12px; padding-right: 10px; }
-.imu-icon { width: 22px; height: 22px; object-fit: contain; margin-right: 8px; }
-.imu-text { width: 236px; height: 26px; line-height: 26px; font-size: 15px; }
+.imu-bar { position: absolute; left: 20px; top: 236px; width: 356px; height: 48px; border-radius: 20px; border-width: 1px; border-style: solid; flex-direction: column; justify-content: center; padding-left: 12px; padding-right: 10px; }
+.imu-top-row { width: 332px; height: 28px; flex-direction: row; align-items: center; justify-content: space-between; }
+.imu-tap-zone { width: 260px; height: 26px; flex-direction: row; align-items: center; }
+.imu-icon { width: 20px; height: 20px; object-fit: contain; margin-right: 7px; }
+.imu-text { width: 232px; height: 24px; line-height: 24px; font-size: 15px; }
+.imu-apply-btn { width: 58px; height: 24px; line-height: 22px; border-radius: 12px; font-size: 13px; color: #05140A; background-color: #30D158; text-align: center; }
 .grade-pill-xs { width: 66px; height: 20px; line-height: 20px; border-radius: 10px; font-size: 11px; color: #8AC8FF; background-color: #132236; text-align: center; }
-.done-btn { position: absolute; left: 20px; top: 292px; width: 356px; height: 52px; border-radius: 26px; background-color: #30D158; align-items: center; justify-content: center; }
-.done-btn-text { width: 300px; height: 34px; line-height: 34px; font-size: 23px; color: #05140A; text-align: center; }
+.imu-track { width: 332px; height: 5px; border-radius: 3px; background-color: #1D252E; margin-top: 4px; }
+.imu-fill { height: 5px; border-radius: 3px; }
+.done-btn { position: absolute; left: 20px; top: 294px; width: 356px; height: 50px; border-radius: 25px; background-color: #30D158; align-items: center; justify-content: center; }
+.done-btn-text { width: 300px; height: 32px; line-height: 32px; font-size: 22px; color: #05140A; text-align: center; }
+
+/* Tab 0 Exercise Switcher */
+.ex-list { position: absolute; left: 16px; top: 62px; width: 364px; height: 278px; }
+.ex-list-row { width: 364px; height: 64px; flex-shrink: 0; }
+.ex-list-card { width: 364px; height: 54px; border-radius: 16px; border-width: 1px; border-style: solid; padding-left: 14px; padding-right: 14px; flex-direction: row; align-items: center; justify-content: space-between; }
+.ex-list-name { width: 268px; height: 28px; line-height: 28px; font-size: 18px; }
+.ex-list-prog { width: 60px; height: 26px; line-height: 26px; font-size: 16px; text-align: right; }
 
 /* Tab 0 Rest */
 .rest-kicker { position: absolute; left: 20px; top: 34px; width: 356px; height: 28px; line-height: 28px; font-size: 19px; color: #8AC8FF; text-align: center; }
@@ -1263,28 +1567,52 @@ export default {
 
 /* Tab 1 Bio */
 .bio-list { position: absolute; left: 0px; top: 0px; width: 396px; height: 362px; }
-.bio-hero-row { width: 396px; height: 140px; flex-shrink: 0; }
-.bio-hero { width: 396px; height: 130px; border-radius: 24px; border-width: 1px; border-style: solid; padding: 14px 16px; flex-direction: column; }
+.bio-hero-row { width: 396px; height: 152px; flex-shrink: 0; }
+.bio-hero { width: 396px; height: 142px; border-radius: 24px; border-width: 1px; border-style: solid; padding: 12px 16px; flex-direction: column; }
 .bio-head { width: 364px; height: 26px; flex-direction: row; justify-content: space-between; align-items: center; }
-.bio-title { font-size: 19px; color: #F5F5F7; width: 160px; height: 26px; line-height: 26px; }
+.bio-title { font-size: 19px; color: #F5F5F7; width: 168px; height: 26px; line-height: 26px; }
 .grade-chip { height: 22px; line-height: 20px; padding-left: 8px; padding-right: 8px; border-radius: 11px; font-size: 12px; border-width: 1px; border-style: solid; text-align: center; }
 .grade-blue { color: #64B5FF; border-color: #1D4E89; background-color: #0E223A; }
 .grade-amber { color: #FFBA42; border-color: #7A5212; background-color: #291D0B; }
 .grade-cyan { color: #5CD4E8; border-color: #1C5D6B; background-color: #0D252C; }
 .grade-green { color: #30D158; border-color: #1E6138; background-color: #0D2617; }
-.bio-score-row { width: 364px; height: 50px; flex-direction: row; align-items: center; margin-top: 4px; }
-.bio-score { font-size: 46px; width: 96px; height: 50px; line-height: 50px; }
-.bio-advice { font-size: 18px; color: #FFFFFF; width: 264px; height: 32px; line-height: 32px; }
-.bio-sub { width: 364px; height: 24px; line-height: 24px; font-size: 14px; color: #AEAEB2; margin-top: 2px; }
-.bio-row { width: 396px; height: 100px; flex-shrink: 0; }
-.bio-card { width: 396px; height: 90px; border-radius: 20px; background-color: #161A22; border-width: 1px; border-style: solid; border-color: #2A303C; padding: 12px 16px; flex-direction: column; }
-.bio-ctitle { font-size: 18px; color: #E5E5EA; width: 170px; height: 24px; line-height: 24px; }
-.bio-cval { width: 364px; height: 30px; line-height: 30px; font-size: 21px; color: #FFFFFF; margin-top: 2px; }
-.bio-csub { width: 364px; height: 22px; line-height: 22px; font-size: 13px; color: #98A0AD; }
+.bio-score-row { width: 364px; height: 48px; flex-direction: row; align-items: center; margin-top: 4px; }
+.bio-score { font-size: 44px; width: 92px; height: 48px; line-height: 48px; }
+.bio-advice { font-size: 18px; color: #FFFFFF; width: 268px; height: 30px; line-height: 30px; }
+.mini-track { width: 364px; height: 6px; border-radius: 3px; background-color: #232A36; margin-top: 6px; margin-bottom: 5px; flex-shrink: 0; }
+.mini-fill { height: 6px; border-radius: 3px; }
+.bio-sub { width: 364px; height: 22px; line-height: 22px; font-size: 13px; color: #AEAEB2; flex-shrink: 0; }
+.bio-row { width: 396px; height: 118px; flex-shrink: 0; }
+.bio-card { width: 396px; height: 108px; border-radius: 20px; background-color: #161A22; border-width: 1px; border-style: solid; border-color: #2A303C; padding: 11px 16px; flex-direction: column; }
+.bio-ctitle { font-size: 18px; color: #E5E5EA; width: 176px; height: 24px; line-height: 24px; flex-shrink: 0; }
+.bio-cval { width: 364px; height: 28px; line-height: 28px; font-size: 20px; color: #FFFFFF; margin-top: 3px; flex-shrink: 0; }
+.bio-csub { width: 364px; height: 22px; line-height: 22px; font-size: 13px; color: #98A0AD; flex-shrink: 0; }
 .bio-foot-row { width: 396px; height: 84px; flex-shrink: 0; align-items: center; flex-direction: column; }
 .sync-btn { width: 240px; height: 42px; border-radius: 21px; background-color: #0A84FF; align-items: center; justify-content: center; margin-top: 4px; }
 .sync-btn-text { width: 200px; height: 26px; line-height: 26px; font-size: 18px; color: #FFFFFF; text-align: center; }
 .diag-line { width: 380px; height: 24px; line-height: 24px; font-size: 13px; color: #8E8E93; text-align: center; margin-top: 6px; }
+
+/* Tab 1 Algorithm Detail Overlay */
+.detail-head { position: absolute; left: 18px; top: 14px; width: 360px; height: 34px; flex-direction: row; align-items: center; justify-content: space-between; }
+.detail-title { width: 248px; height: 32px; line-height: 32px; font-size: 21px; color: #FFFFFF; }
+.detail-back { width: 88px; height: 30px; line-height: 28px; border-radius: 15px; font-size: 15px; color: #8AC8FF; background-color: #132236; border-width: 1px; border-style: solid; border-color: #2A4D78; text-align: center; }
+.detail-hero { position: absolute; left: 18px; top: 54px; width: 360px; height: 44px; flex-direction: row; align-items: center; justify-content: space-between; }
+.detail-val { width: 196px; height: 42px; line-height: 42px; font-size: 32px; }
+.detail-list { position: absolute; left: 16px; top: 106px; width: 364px; height: 236px; }
+.d-fac-row { width: 364px; height: 46px; flex-shrink: 0; }
+.d-fac-box { width: 364px; height: 40px; border-radius: 12px; background-color: #131B26; padding: 6px 14px; flex-direction: column; justify-content: space-between; }
+.d-fac-top { width: 336px; height: 20px; flex-direction: row; justify-content: space-between; align-items: center; }
+.d-fac-k { width: 168px; height: 20px; line-height: 20px; font-size: 14px; color: #C7CED8; }
+.d-fac-v { width: 160px; height: 20px; line-height: 20px; font-size: 14px; text-align: right; }
+.bar-track { width: 336px; height: 6px; border-radius: 3px; background-color: #232C3A; }
+.bar-fill { height: 6px; border-radius: 3px; }
+.d-note-row { width: 364px; height: 24px; flex-shrink: 0; }
+.d-note-txt { width: 356px; height: 22px; line-height: 22px; font-size: 13px; color: #9DA8B8; padding-left: 4px; }
+
+/* Tab 2 Sunlight Icon Row */
+.r-icon-title { width: 248px; height: 26px; flex-direction: row; align-items: center; }
+.r-sun-icon { width: 22px; height: 22px; object-fit: contain; margin-right: 7px; }
+.r-title-sm { width: 214px; height: 26px; line-height: 26px; font-size: 19px; color: #FFFFFF; }
 
 /* Tab 2 Rhythm */
 .rhythm-list { position: absolute; left: 0px; top: 0px; width: 396px; height: 362px; }

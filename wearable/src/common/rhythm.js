@@ -6,6 +6,7 @@ const HOUR_MS = 3600 * 1000
 const MIN_MS = 60 * 1000
 const IRON_CALCIUM_GAP_MS = 2 * HOUR_MS
 const MINOXIDIL_MS = 4 * HOUR_MS
+const SUNLIGHT_SEC = 600
 
 const SUPPLEMENTS = [
   { id: 'am', name: '早 · 肌酸5g+钙+D3', tag: 'calcium', short: '肌酸钙D3' },
@@ -133,8 +134,18 @@ function formatCountdown(sec) {
   return h > 0 ? (h + ':' + p(m) + ':' + p(r)) : (p(m) + ':' + p(r))
 }
 
+function sunlightStatus(rhythm) {
+  const done = !!(rhythm && rhythm.sunlightDone)
+  return {
+    done,
+    targetSec: SUNLIGHT_SEC,
+    label: done ? '已完成 ✓' : '待晒 10m',
+    sub: done ? '今日昼夜节律锚点已锁定' : '户外自然光 10 分钟 · 抑制褪黑素',
+  }
+}
+
 module.exports = {
   SUPPLEMENTS, BEDTIME_STEPS, ANCHOR_QUOTES, MOOD_OPTIONS,
-  MINOXIDIL_MS, IRON_CALCIUM_GAP_MS, emptyRhythm, toggleSupplement,
-  caffeineStatus, sighStepAt, kegelStepAt, formatCountdown,
+  MINOXIDIL_MS, IRON_CALCIUM_GAP_MS, SUNLIGHT_SEC, emptyRhythm, toggleSupplement,
+  caffeineStatus, sunlightStatus, sighStepAt, kegelStepAt, formatCountdown,
 }
