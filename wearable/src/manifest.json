@@ -1,0 +1,33 @@
+{
+  "package": "io.github.slz.opengym.watch6",
+  "name": "openGym",
+  "icon": "/common/icon.png",
+  "versionName": "0.1.0-rw6",
+  "versionCode": 1,
+  "minAPILevel": 1,
+  "deviceTypeList": [
+    "watch"
+  ],
+  "features": [
+    { "name": "system.interconnect" },
+    { "name": "system.sensor" },
+    { "name": "system.brightness" },
+    { "name": "system.storage" },
+    { "name": "system.vibrator" }
+  ],
+  "config": {
+    "designWidth": 432,
+    "logLevel": "error"
+  },
+  "display": {
+    "backgroundColor": "#000000"
+  },
+  "router": {
+    "entry": "pages/index",
+    "pages": {
+      "pages/index": {
+        "component": "index"
+      }
+    }
+  }
+}

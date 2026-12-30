@@ -1,0 +1,16 @@
+{
+  "name": "opengym-watch6",
+  "version": "0.1.0-rw6",
+  "private": true,
+  "description": "SLZ Edition — Scientific training readiness, 50Hz IMU rep/VBT tracking, daily rhythm protocols & 3s EMA check-in for Redmi Watch 6 (Vela 4.0) + Android.",
+  "author": "SLZ <3179382863@qq.com>",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test wearable/test/core.test.js",
+    "check:public": "node tools/check-public.cjs",
+    "check:package": "node tools/check-wearable-package.cjs",
+    "verify:rpk": "node tools/verify-rpk-signature.cjs",
+    "preview": "node tools/preview-watch6.cjs",
+    "build:wearable": "npm --prefix wearable run build"
+  }
+}

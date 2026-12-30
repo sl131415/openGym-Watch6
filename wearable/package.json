@@ -1,0 +1,16 @@
+{
+  "name": "opengym-watch6-wearable",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "aiot build",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "2.0.5"
+  },
+  "browserslist": [
+    "chrome 65"
+  ]
+}
