@@ -5,6 +5,14 @@
 
 ---
 
+## v0.2.1-rw6（2026-12-31）· 手机桥协议热修与真机联调
+
+- **Android 伴侣桥 `v0.2.1`**（手表端保持 `0.2.0-rw6` 无需重装）：
+  - 鉴权头由 `X-Watch-Token` 对齐为标准 `Authorization: Bearer <token>`；
+  - 同步路由由 `/api/watch/sync` 对齐为 `/api/watch/box`；
+  - 新增 `parseSnapshotField()` 兼容字符串嵌套 JSON 与对象两种快照格式；
+  - 配对请求补充设备名 `Redmi Watch 6`；JUnit 单测扩至 13 项全绿。
+
 ## v0.2.0-rw6（2026-12-31）· 满血旗舰版
 
 ### 手表端（`.rpk` · 约 270 KB）

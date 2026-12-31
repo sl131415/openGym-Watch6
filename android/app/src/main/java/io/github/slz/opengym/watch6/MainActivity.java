@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
         TextView title = makeText("openGym 腕上桥", 24, TEXT_PRIMARY, true);
         head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView badge = makeText("SLZ · v0.2.0", 12, Color.parseColor("#64B5FF"), true);
+        TextView badge = makeText("SLZ · v0.2.1", 12, Color.parseColor("#64B5FF"), true);
         badge.setPadding(dp(10), dp(4), dp(10), dp(4));
         badge.setBackground(roundRect(Color.parseColor("#112236"), Color.parseColor("#255A99"), 10));
         head.addView(badge);
@@ -209,7 +209,7 @@ public final class MainActivity extends Activity {
         root.addView(actCard, cardParams());
 
         // Footer
-        TextView footer = makeText("openGym-Watch6 v0.2.0 · Crafted by SLZ\n联系邮箱：3179382863@qq.com", 12, TEXT_SECONDARY, false);
+        TextView footer = makeText("openGym-Watch6 v0.2.1 · Crafted by SLZ\n联系邮箱：3179382863@qq.com", 12, TEXT_SECONDARY, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(16), 0, dp(8));
         root.addView(footer);

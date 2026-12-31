@@ -68,7 +68,7 @@ public final class WatchRelayBridge {
         this.nodes = Wearable.getNodeApi(this.context);
         this.messages = Wearable.getMessageApi(this.context);
         updateCloudStatusLabel();
-        log("Bridge v0.2.0 initialized");
+        log("Bridge v0.2.1 initialized");
 
         Wearable.getServiceApi(this.context).registerServiceConnectionListener(new OnServiceConnectionListener() {
             @Override
@@ -318,7 +318,7 @@ public final class WatchRelayBridge {
                 JSONObject res = OpenGymClient.fetchReadiness(server, token);
                 JSONObject bio = res.optJSONObject("biometrics");
                 JSONObject watchBio = OpenGymClient.trimBiometricsForWatch(bio, OpenGymClient.DEFAULT_MAX_BYTES - 200);
-                JSONObject fullSnap = res.optJSONObject("fallbackSnapshot");
+                JSONObject fullSnap = OpenGymClient.parseSnapshotField(res, "fallbackSnapshot");
                 JSONObject compact = fullSnap != null
                         ? OpenGymClient.compactSnapshot(fullSnap, OpenGymClient.DEFAULT_MAX_BYTES - 400)
                         : null;
@@ -366,7 +366,7 @@ public final class WatchRelayBridge {
             try {
                 JSONObject res = OpenGymClient.syncOutbox(server, token, events);
                 JSONArray accepted = res.optJSONArray("accepted");
-                JSONObject snap = res.optJSONObject("json");
+                JSONObject snap = OpenGymClient.parseSnapshotField(res, "json");
                 JSONObject compact = snap != null ? OpenGymClient.compactSnapshot(snap, OpenGymClient.DEFAULT_MAX_BYTES - 300) : null;
                 JSONObject out = new JSONObject().put("v", 1).put("type", "syncResult")
                         .put("accepted", accepted == null ? new JSONArray() : accepted);

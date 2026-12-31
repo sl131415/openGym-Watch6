@@ -157,4 +157,28 @@ public class OpenGymClientTest {
     public void trimBiometricsHandlesNullSafely() {
         assertNull(OpenGymClient.trimBiometricsForWatch(null, 3000));
     }
+
+    @Test
+    public void parseSnapshotFieldSupportsStringAndObjectPayloads() throws Exception {
+        JSONObject inner = new JSONObject().put("v", 1).put("unit", "kg").put("ready", new JSONObject().put("today", new JSONObject().put("name", "拉日").put("entries", new JSONArray())));
+        JSONObject asString = new JSONObject().put("fallbackSnapshot", inner.toString());
+        JSONObject parsed1 = OpenGymClient.parseSnapshotField(asString, "fallbackSnapshot");
+        assertNotNull(parsed1);
+        assertEquals("拉日", parsed1.getJSONObject("ready").getJSONObject("today").getString("name"));
+        assertTrue(OpenGymClient.utf8Length(OpenGymClient.compactSnapshot(parsed1, 3500)) <= 3500);
+
+        JSONObject asObject = new JSONObject().put("json", inner);
+        JSONObject parsed2 = OpenGymClient.parseSnapshotField(asObject, "json");
+        assertNotNull(parsed2);
+        assertEquals(1, parsed2.getInt("v"));
+    }
+
+    @Test
+    public void parseSnapshotFieldIgnoresNullAndInvalidJson() throws Exception {
+        JSONObject parent = new JSONObject().put("a", JSONObject.NULL).put("b", "").put("c", "{not-json");
+        assertNull(OpenGymClient.parseSnapshotField(parent, "a"));
+        assertNull(OpenGymClient.parseSnapshotField(parent, "b"));
+        assertNull(OpenGymClient.parseSnapshotField(parent, "c"));
+        assertNull(OpenGymClient.parseSnapshotField(null, "a"));
+    }
 }

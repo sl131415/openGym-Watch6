@@ -155,13 +155,26 @@ public final class OpenGymClient {
         }
     }
 
+    /** Parse a snapshot field that may arrive as either a JSONObject or a serialized JSON string. */
+    public static JSONObject parseSnapshotField(JSONObject parent, String key) {
+        if (parent == null || key == null || parent.isNull(key)) return null;
+        Object raw = parent.opt(key);
+        if (raw instanceof JSONObject) return (JSONObject) raw;
+        if (raw instanceof String) {
+            String s = ((String) raw).trim();
+            if (s.isEmpty()) return null;
+            try { return new JSONObject(s); } catch (Exception ignored) { return null; }
+        }
+        return null;
+    }
+
     /** Redeem a 12-character watch pairing code for a persistent watch token. */
     public static JSONObject redeem(String server, String code) throws Exception {
         String base = cleanServer(server);
         if (base.isEmpty()) throw new IllegalArgumentException("请先填写自建 openGym 服务器地址");
         String cleaned = code == null ? "" : code.replaceAll("[^A-Za-z0-9]", "").toUpperCase();
         if (cleaned.length() < 6) throw new IllegalArgumentException("请输入有效的配对码");
-        JSONObject body = new JSONObject().put("code", cleaned);
+        JSONObject body = new JSONObject().put("code", cleaned).put("name", "Redmi Watch 6");
         return requestJson("POST", base + "/api/watch/redeem", null, body);
     }
 
@@ -181,7 +194,7 @@ public final class OpenGymClient {
             throw new IllegalArgumentException("请先完成云端服务器配对");
         }
         JSONObject body = new JSONObject().put("events", events == null ? new JSONArray() : events);
-        return requestJson("POST", base + "/api/watch/sync", token, body);
+        return requestJson("POST", base + "/api/watch/box", token, body);
     }
 
     /** Submit quick EMA mood/energy, weight, waist, or rhythm check-in. */
@@ -201,7 +214,7 @@ public final class OpenGymClient {
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.setRequestProperty("Accept", "application/json");
             if (token != null && !token.isEmpty()) {
-                conn.setRequestProperty("X-Watch-Token", token);
+                conn.setRequestProperty("Authorization", "Bearer " + token);
             }
             if (body != null) {
                 conn.setDoOutput(true);
